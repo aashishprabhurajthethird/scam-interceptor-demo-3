@@ -1,0 +1,1288 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Scam Interceptor V3 Demo</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:ital,wght@0,400;0,700;1,400&family=Source+Serif+4:opsz,wght@8..60,600;8..60,700&display=swap" rel="stylesheet">
+<style>
+/* Layout idea: two "screens" side by side (senior device left, caregiver console right), comparison strip underneath. Calm evergreen = safety; red only for red flags; amber for "less certain". */
+:root {
+  --bg: #EDF1F2;
+  --surface: #FFFFFF;
+  --surface-2: #F6F8F8;
+  --ink: #14212A;
+  --muted: #55636C;
+  --line: #D3DCDF;
+  --accent: #1B6A58;
+  --accent-ink: #FFFFFF;
+  --accent-soft: #E0EFEA;
+
+  --danger: #A8261B;
+  --danger-solid: #B42318;
+  --danger-soft: #FCEBE8;
+  --flag-bg: #FFE9A8;
+  --warn: #8F4C06;
+  --warn-soft: #FFF2DE;
+  --ok: #1C7343;
+  --ok-soft: #E3F3EA;
+
+  --font-display: "Source Serif 4", Georgia, "Times New Roman", serif;
+  --font-body: "Atkinson Hyperlegible", "Segoe UI", system-ui, -apple-system, sans-serif;
+  --font-mono: ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
+
+  --radius: 14px;
+  --shadow: 0 1px 2px rgba(20, 33, 42, .06), 0 6px 20px rgba(20, 33, 42, .06);
+  color-scheme: light;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #0E1518; --surface: #162026; --surface-2: #1B272E; --ink: #E4ECEF; --muted: #9AAAB2; --line: #2B3A42;
+    --accent: #55BE9F; --accent-ink: #0A1B16; --accent-soft: #173A31;
+    --danger: #F28B7D; --danger-solid: #C93A2D; --danger-soft: #3A1C19; --flag-bg: rgba(255, 196, 64, .28);
+    --warn: #F3AE5B; --warn-soft: #3A2B15; --ok: #6CCB94; --ok-soft: #15301F;
+    --shadow: 0 1px 2px rgba(0,0,0,.3), 0 6px 20px rgba(0,0,0,.25);
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #0E1518; --surface: #162026; --surface-2: #1B272E; --ink: #E4ECEF; --muted: #9AAAB2; --line: #2B3A42;
+  --accent: #55BE9F; --accent-ink: #0A1B16; --accent-soft: #173A31;
+  --danger: #F28B7D; --danger-solid: #C93A2D; --danger-soft: #3A1C19; --flag-bg: rgba(255, 196, 64, .28);
+  --warn: #F3AE5B; --warn-soft: #3A2B15; --ok: #6CCB94; --ok-soft: #15301F;
+  --shadow: 0 1px 2px rgba(0,0,0,.3), 0 6px 20px rgba(0,0,0,.25);
+  color-scheme: dark;
+}
+
+* { box-sizing: border-box; }
+html, body { margin: 0; }
+body { background: var(--bg); color: var(--ink); font-family: var(--font-body); font-size: 16px; line-height: 1.5; }
+h1, h2, h3, h4 { margin: 0; text-wrap: balance; }
+p { margin: 0; }
+button { font: inherit; color: inherit; }
+:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; border-radius: 6px; }
+
+.app { max-width: 1480px; margin: 0 auto; padding: 22px clamp(16px, 3vw, 32px) 36px; display: grid; gap: 20px; }
+
+/* Header */
+.top { display: flex; flex-wrap: wrap; gap: 14px 24px; align-items: end; justify-content: space-between; }
+.top h1 { font-family: var(--font-display); font-size: clamp(26px, 3vw, 34px); font-weight: 700; letter-spacing: -.01em; }
+.top h1 span { color: var(--accent); }
+.top p { color: var(--muted); max-width: 72ch; margin-top: 4px; }
+.top-actions { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+.hint { font-size: 14px; color: var(--muted); max-width: 46ch; }
+.new-tags { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 8px; }
+.new-tags span { font-size: 12px; font-weight: 700; padding: 3px 9px; border-radius: 999px; background: var(--accent-soft); color: var(--accent); }
+
+.eyebrow { font-size: 12px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
+
+/* Panes */
+.split { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); gap: 20px; align-items: start; }
+@media (max-width: 1080px) { .split { grid-template-columns: 1fr; } }
+.pane { background: var(--surface); border: 1px solid var(--line); border-radius: 18px; box-shadow: var(--shadow); padding: clamp(16px, 2vw, 24px); display: grid; gap: 16px; min-width: 0; }
+.pane-head { display: flex; justify-content: space-between; align-items: start; gap: 12px; flex-wrap: wrap; }
+.pane-head h2 { font-family: var(--font-display); font-size: 24px; font-weight: 700; margin-top: 2px; }
+.chip { display: inline-flex; align-items: center; gap: 6px; padding: 6px 12px; border-radius: 999px; font-size: 14px; font-weight: 700; white-space: nowrap; }
+.chip-protect { background: var(--accent-soft); color: var(--accent); }
+.chip-live { background: var(--surface-2); border: 1px solid var(--line); color: var(--muted); }
+.dot { width: 9px; height: 9px; border-radius: 50%; background: var(--ok); animation: pulse 2s infinite; }
+@keyframes pulse { 0% { box-shadow: 0 0 0 0 rgba(28,115,67,.5); } 70% { box-shadow: 0 0 0 8px rgba(28,115,67,0); } 100% { box-shadow: 0 0 0 0 rgba(28,115,67,0); } }
+
+/* Senior side */
+.senior { font-size: 19px; line-height: 1.55; display: grid; gap: 16px; }
+.picker { display: grid; grid-template-columns: repeat(auto-fit, minmax(165px, 1fr)); gap: 10px; }
+.pick { display: flex; gap: 10px; align-items: center; text-align: left; padding: 12px 14px; border-radius: 12px; border: 2px solid var(--line); background: var(--surface-2); cursor: pointer; min-height: 66px; }
+.pick:hover { border-color: var(--accent); }
+.pick.is-on { border-color: var(--accent); background: var(--accent-soft); }
+.pick svg { flex: none; color: var(--accent); }
+.pick strong { display: block; font-size: 17px; }
+.pick small { display: block; font-size: 14px; color: var(--muted); line-height: 1.3; }
+
+.inbox { display: flex; gap: 12px; align-items: start; background: var(--accent-soft); border: 2px solid var(--accent); border-radius: var(--radius); padding: 14px 16px; }
+.inbox svg { color: var(--accent); flex: none; margin-top: 3px; }
+.inbox-body { flex: 1; display: grid; gap: 4px; }
+.inbox-body strong { font-size: 18px; }
+.inbox-body p { font-size: 18px; }
+.link-btn { background: none; border: 0; color: var(--accent); font-weight: 700; cursor: pointer; padding: 4px; font-size: 16px; text-decoration: underline; }
+
+.device { position: relative; border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface); overflow: hidden; }
+.paused-strip { display: flex; align-items: center; gap: 10px; padding: 10px 16px; background: var(--danger-soft); color: var(--danger); font-weight: 700; font-size: 17px; border-bottom: 1px solid var(--line); }
+.paused-strip.is-ok { background: var(--ok-soft); color: var(--ok); }
+.paused-strip.is-warn { background: var(--warn-soft); color: var(--warn); }
+.paused-strip.is-info { background: var(--accent-soft); color: var(--accent); }
+.device-body { transition: opacity .3s; }
+.device-body.thread-scroll { max-height: 560px; overflow-y: auto; }
+.device.is-blocked .device-body { opacity: .4; filter: grayscale(.7); }
+.scan-overlay { position: absolute; inset: 0; display: grid; place-items: center; background: color-mix(in srgb, var(--surface) 72%, transparent); font-weight: 700; font-size: 19px; color: var(--accent); }
+.scan-overlay > div { display: flex; gap: 12px; align-items: center; background: var(--surface); padding: 14px 20px; border-radius: 999px; border: 1px solid var(--line); box-shadow: var(--shadow); }
+.spinner { width: 22px; height: 22px; flex: none; border-radius: 50%; border: 3px solid var(--accent-soft); border-top-color: var(--accent); animation: spin .8s linear infinite; display: inline-block; }
+.spinner.sm { width: 16px; height: 16px; border-width: 2px; }
+@keyframes spin { to { transform: rotate(360deg); } }
+.device-toast { position: absolute; left: 50%; bottom: 14px; transform: translateX(-50%); background: var(--ink); color: var(--surface); padding: 10px 18px; border-radius: 999px; font-size: 16px; font-weight: 700; box-shadow: var(--shadow); width: max-content; max-width: calc(100% - 28px); text-align: center; }
+
+/* Red-flag highlights inside the scam */
+.flag { background: var(--flag-bg); color: inherit; border-bottom: 2px solid var(--danger); border-radius: 3px; padding: 0 .12em; cursor: pointer; box-decoration-break: clone; -webkit-box-decoration-break: clone; }
+.flag.is-focused { outline: 3px solid var(--danger); outline-offset: 2px; }
+.flag-n { display: inline-grid; place-items: center; min-width: 1.45em; height: 1.45em; padding: 0 .2em; font-size: .6em; line-height: 1; background: var(--danger-solid); color: #fff; border-radius: 999px; margin-left: .25em; vertical-align: .45em; font-weight: 700; font-family: var(--font-body); }
+
+/* Mock email */
+.mail-bar { display: flex; justify-content: space-between; padding: 8px 16px; font-size: 14px; color: var(--muted); background: var(--surface-2); border-bottom: 1px solid var(--line); }
+.mail-head { padding: 14px 18px 10px; display: grid; gap: 4px; border-bottom: 1px solid var(--line); }
+.mail-row { display: flex; gap: 10px; font-size: 17px; flex-wrap: wrap; }
+.mail-row .lbl { color: var(--muted); min-width: 4.6em; }
+.mail-subject { font-weight: 700; font-size: 20px; margin-top: 6px; }
+.mail-body { padding: 16px 18px 20px; display: grid; gap: 12px; }
+.cta-wrap { display: grid; gap: 4px; justify-items: start; }
+.fake-cta { display: inline-flex; gap: 8px; align-items: center; background: #1D5FB8; color: #fff; border: 0; padding: 12px 22px; border-radius: 6px; font-weight: 700; font-size: 18px; cursor: pointer; }
+.fake-cta.is-frozen { background: var(--line); color: var(--muted); cursor: not-allowed; }
+.link-dest { font-size: 14px; color: var(--muted); font-family: var(--font-mono); overflow-wrap: anywhere; }
+.attach { display: inline-flex; gap: 8px; align-items: center; justify-self: start; border: 1px solid var(--line); border-radius: 8px; padding: 8px 12px; font-size: 16px; background: var(--surface-2); cursor: pointer; }
+.attach.is-frozen { color: var(--muted); cursor: not-allowed; }
+.frozen-tag { font-size: 12px; font-weight: 700; background: var(--accent-soft); color: var(--accent); padding: 2px 8px; border-radius: 999px; display: inline-flex; gap: 4px; align-items: center; }
+.fake-small { font-size: 14px; color: var(--muted); }
+
+/* Mock phone texts */
+.phone { max-width: 480px; margin: 0 auto; padding: 14px 16px 22px; display: grid; gap: 12px; }
+.phone-top { text-align: center; display: grid; gap: 2px; padding-bottom: 6px; border-bottom: 1px solid var(--line); }
+.phone-top .num { font-weight: 700; font-size: 18px; }
+.phone-top small { color: var(--muted); font-size: 14px; }
+.bubble { background: var(--surface-2); border: 1px solid var(--line); border-radius: 18px 18px 18px 6px; padding: 12px 14px; max-width: 88%; font-size: 18px; justify-self: start; }
+.bubble.me { justify-self: end; background: var(--accent-soft); border-color: transparent; border-radius: 18px 18px 6px 18px; }
+.bubble-time, .day { text-align: center; font-size: 13px; color: var(--muted); }
+.day { font-weight: 700; padding-top: 6px; }
+.sms-link { color: #1D5FB8; text-decoration: underline; cursor: pointer; background: none; border: 0; padding: 0; font: inherit; }
+:root[data-theme="dark"] .sms-link { color: #7FB2F0; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .sms-link { color: #7FB2F0; } }
+.fake-shot { margin-top: 8px; border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; background: var(--surface); font-size: 15px; display: grid; gap: 2px; }
+.fake-shot strong { font-size: 22px; font-variant-numeric: tabular-nums; }
+.fake-shot .up { color: var(--ok); font-weight: 700; }
+
+/* Mock web page */
+.browser-bar { display: flex; align-items: center; gap: 8px; padding: 8px 12px; background: var(--surface-2); border-bottom: 1px solid var(--line); font-size: 15px; }
+.browser-dots { display: flex; gap: 5px; }
+.browser-dots i { width: 10px; height: 10px; border-radius: 50%; background: var(--line); display: block; }
+.url { flex: 1; min-width: 0; background: var(--surface); border: 1px solid var(--line); border-radius: 999px; padding: 4px 12px; display: flex; gap: 6px; align-items: center; overflow-wrap: anywhere; }
+.util-brand { background: #0F6E8C; color: #fff; padding: 12px 18px; font-family: var(--font-display); font-weight: 700; font-size: 22px; display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; }
+.util-brand small { font-family: var(--font-body); font-weight: 400; font-size: 14px; opacity: .9; }
+.util-alert { margin: 14px 18px 0; padding: 10px 14px; background: #FDE2DF; color: #8A1C12; border: 1px solid #F3B4AC; border-radius: 8px; font-weight: 700; }
+.util-grid { padding: 14px 18px 20px; display: grid; gap: 12px; }
+.util-due { display: flex; justify-content: space-between; gap: 10px; flex-wrap: wrap; font-size: 17px; }
+.util-due strong { font-size: 22px; font-variant-numeric: tabular-nums; }
+.util-form { display: grid; grid-template-columns: 1fr 1fr; gap: 10px 12px; }
+.util-form .full { grid-column: 1 / -1; }
+.util-form label { display: grid; gap: 4px; font-size: 15px; font-weight: 700; }
+.util-form input { font: inherit; font-size: 16px; padding: 9px 10px; border: 1px solid var(--line); border-radius: 6px; background: var(--surface-2); color: var(--muted); }
+.util-pay { background: #0F6E8C; color: #fff; border: 0; border-radius: 6px; padding: 12px; font-weight: 700; font-size: 18px; cursor: pointer; }
+.util-alt { font-size: 15px; color: var(--muted); }
+
+/* AI Expert panel */
+.ai { border: 2px solid var(--accent); border-radius: var(--radius); background: var(--surface); padding: 18px; display: grid; gap: 14px; }
+.ai-head { display: flex; gap: 12px; align-items: start; }
+.ai-avatar { width: 44px; height: 44px; border-radius: 12px; background: var(--accent); color: var(--accent-ink); display: grid; place-items: center; flex: none; }
+.ai-head h3 { font-family: var(--font-display); font-size: 24px; line-height: 1.25; margin-top: 2px; }
+.ai-head-text { flex: 1; }
+.speak { display: inline-flex; gap: 6px; align-items: center; background: var(--surface-2); border: 1px solid var(--line); border-radius: 999px; padding: 6px 12px; font-size: 15px; font-weight: 700; cursor: pointer; white-space: nowrap; }
+.ai-lede { color: var(--muted); }
+.flags { list-style: none; padding: 0; margin: 0; display: grid; gap: 8px; }
+.flag-item { width: 100%; display: flex; gap: 12px; text-align: left; align-items: start; background: var(--surface-2); border: 1px solid var(--line); border-radius: 12px; padding: 12px 14px; cursor: pointer; font-size: 18px; line-height: 1.45; }
+.flag-item:hover, .flag-item.is-focused { border-color: var(--danger); background: var(--danger-soft); }
+.flag-item .num { flex: none; width: 30px; height: 30px; border-radius: 50%; background: var(--danger-solid); color: #fff; display: grid; place-items: center; font-weight: 700; font-size: 16px; margin-top: 1px; }
+.flag-item strong { display: block; }
+.flag-item span span { display: block; color: var(--muted); font-size: 17px; }
+.why strong { display: block; margin-bottom: 2px; }
+.action { background: var(--accent-soft); border-radius: 12px; padding: 14px 16px; display: grid; gap: 4px; }
+.action .eyebrow { color: var(--accent); }
+.action-text { font-size: 21px; font-weight: 700; line-height: 1.4; }
+
+/* Sender / site ID check */
+.check { border: 1px solid var(--line); border-radius: 12px; overflow: hidden; }
+.check-head { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 10px 14px; background: var(--surface-2); font-weight: 700; flex-wrap: wrap; }
+.check-head span { display: inline-flex; gap: 8px; align-items: center; }
+.check-head small { font-size: 13px; font-weight: 400; color: var(--muted); }
+.check-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 6px 12px; padding: 10px 14px; border-top: 1px solid var(--line); align-items: start; }
+.check-row .tech { font-size: 12px; color: var(--muted); font-weight: 700; letter-spacing: .06em; font-family: var(--font-mono); }
+.check-row .label { font-weight: 700; display: block; }
+.check-row .plain { font-size: 17px; color: var(--ink); display: block; }
+.check-row.is-pending .plain, .check-row.is-pending .label { color: var(--muted); }
+.res { font-size: 13px; font-weight: 700; padding: 3px 10px; border-radius: 999px; white-space: nowrap; display: inline-flex; gap: 6px; align-items: center; margin-top: 2px; }
+.res-fail { background: var(--danger-solid); color: #fff; }
+.res-neutral { background: var(--surface-2); border: 1px solid var(--line); color: var(--muted); }
+.check-sum { padding: 12px 14px; background: var(--danger-soft); color: var(--danger); font-weight: 700; border-top: 1px solid var(--line); display: grid; gap: 2px; }
+.check-sum small { font-weight: 400; color: var(--ink); font-size: 16px; }
+.tech-details { border-top: 1px solid var(--line); }
+.tech-details summary { cursor: pointer; font-size: 14px; color: var(--muted); padding: 8px 14px; font-weight: 700; }
+.tech-details pre { font-family: var(--font-mono); font-size: 12.5px; line-height: 1.55; margin: 0; padding: 10px 14px 12px; background: var(--surface-2); overflow-x: auto; white-space: pre; }
+
+.guess-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 10px; }
+.guess { min-height: 62px; font-size: 18px; font-weight: 700; border: 2px solid var(--line); border-radius: 12px; background: var(--surface); cursor: pointer; padding: 10px 14px; }
+.guess:hover { border-color: var(--accent); background: var(--accent-soft); }
+
+.confidence { display: flex; gap: 12px; align-items: start; background: var(--warn-soft); border: 2px dashed var(--warn); border-radius: 12px; padding: 14px 16px; }
+.confidence svg { color: var(--warn); flex: none; margin-top: 3px; }
+.confidence-body { display: grid; gap: 6px; }
+.confidence-body strong { color: var(--warn); }
+.meter { display: flex; gap: 6px; align-items: center; font-size: 15px; color: var(--muted); }
+.meter i { width: 26px; height: 9px; border-radius: 5px; background: var(--line); display: inline-block; }
+.meter i.on { background: var(--warn); }
+.nothing-to-scan { display: flex; gap: 8px; flex-wrap: wrap; }
+.nothing-to-scan span { font-size: 14px; font-weight: 700; padding: 3px 10px; border-radius: 999px; background: var(--surface-2); border: 1px solid var(--line); color: var(--muted); }
+.research-note { font-size: 14px; color: var(--muted); }
+
+/* Verify steps */
+.verify { border: 1px solid var(--accent); border-radius: 12px; padding: 14px 16px; display: grid; gap: 10px; background: var(--surface); }
+.verify h4 { font-size: 19px; display: flex; gap: 8px; align-items: center; color: var(--accent); }
+.vsteps { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.vstep { display: flex; gap: 10px; align-items: start; font-size: 17px; }
+.vstep .ico { width: 24px; height: 24px; flex: none; display: grid; place-items: center; margin-top: 2px; }
+.vstep.done .ico { color: var(--ok); }
+.vstep.pending { color: var(--muted); }
+.vstep.pending .ico i { width: 12px; height: 12px; border: 2px solid var(--line); border-radius: 50%; display: block; }
+.verify-result { background: var(--ok-soft); border-radius: 10px; padding: 12px 14px; display: grid; gap: 4px; }
+.verify-result strong { color: var(--ok); font-size: 19px; }
+.ref { font-size: 14px; color: var(--muted); font-family: var(--font-mono); }
+
+/* Choices */
+.choices { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+@media (max-width: 620px) { .choices { grid-template-columns: 1fr; } }
+.btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; border-radius: 12px; border: 2px solid transparent; font-weight: 700; cursor: pointer; padding: 10px 16px; font-size: 15px; line-height: 1.25; text-align: center; }
+.btn-big { min-height: 68px; font-size: 19px; padding: 14px 18px; }
+.btn-stack { flex-direction: column; gap: 2px; }
+.btn-stack .btn-main { display: inline-flex; gap: 8px; align-items: center; }
+.btn-sub { font-size: 15px; font-weight: 400; opacity: .85; }
+.btn-primary { background: var(--accent); color: var(--accent-ink); }
+.btn-primary:hover { filter: brightness(1.08); }
+.btn-secondary { background: var(--surface); color: var(--ink); border-color: var(--ink); }
+.btn-secondary:hover { background: var(--surface-2); }
+.btn-verify { background: var(--surface); color: var(--accent); border-color: var(--accent); }
+.btn-verify:hover { background: var(--accent-soft); }
+.btn-quiet { background: var(--surface-2); color: var(--muted); border-color: var(--line); }
+.btn-quiet:hover { color: var(--ink); border-color: var(--muted); }
+.btn-ghost { background: var(--surface); border-color: var(--line); color: var(--ink); }
+.btn-ghost:hover { border-color: var(--accent); }
+.btn-danger-ghost { background: var(--surface); border-color: var(--line); color: var(--danger); }
+
+.result { border-radius: 12px; padding: 16px 18px; display: flex; gap: 14px; align-items: start; }
+.result > svg { flex: none; margin-top: 3px; }
+.result h4 { font-size: 21px; margin-bottom: 4px; }
+.result-body { display: grid; gap: 10px; flex: 1; }
+.result-ok { background: var(--ok-soft); color: var(--ok); }
+.result-warn { background: var(--warn-soft); color: var(--warn); }
+.result-calm { background: var(--surface-2); border: 1px solid var(--line); color: var(--ink); }
+.result-ok p, .result-warn p, .result-calm p, .result ul { color: var(--ink); }
+.result ul { margin: 0; padding-left: 1.2em; display: grid; gap: 4px; }
+.ai-wait { display: flex; gap: 12px; align-items: center; color: var(--accent); font-weight: 700; padding: 8px 0; }
+.ai-method { font-size: 14px; color: var(--muted); border-top: 1px solid var(--line); padding-top: 10px; }
+
+/* Caregiver side */
+.stats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+@media (max-width: 520px) { .stats { grid-template-columns: 1fr; } }
+.stat { background: var(--surface-2); border: 1px solid var(--line); border-radius: 12px; padding: 12px 14px; display: grid; gap: 2px; }
+.stat-n { font-family: var(--font-display); font-size: 30px; font-weight: 700; line-height: 1.1; font-variant-numeric: tabular-nums; }
+.stat-l { font-size: 14px; color: var(--muted); line-height: 1.3; }
+.stat.is-warn { background: var(--warn-soft); border-color: var(--warn); }
+.stat.is-warn .stat-n { color: var(--warn); }
+.privacy { display: flex; gap: 10px; align-items: start; font-size: 15px; color: var(--muted); background: var(--surface-2); border-radius: 10px; padding: 10px 12px; }
+.privacy svg { flex: none; color: var(--accent); margin-top: 2px; }
+.feed-title { font-size: 15px; font-weight: 700; display: flex; justify-content: space-between; align-items: center; }
+.feed { list-style: none; margin: 0; padding: 0; display: grid; gap: 12px; }
+.card { border: 1px solid var(--line); border-left: 6px solid var(--line); border-radius: 12px; padding: 14px 16px; display: grid; gap: 8px; background: var(--surface); }
+.card.status-asked, .card.status-override { border-left-color: var(--warn); background: color-mix(in srgb, var(--warn-soft) 55%, var(--surface)); }
+.card.status-viewing, .card.status-identifying, .card.status-verifying { border-left-color: var(--accent); }
+.card.status-blocked, .card.status-closed, .card.status-verified { border-left-color: var(--ok); }
+.card.status-safe { opacity: .75; }
+.card.is-new { animation: slidein .45s ease-out; }
+@keyframes slidein { from { transform: translateY(-8px); opacity: .3; } to { transform: none; opacity: 1; } }
+.card-top { display: flex; justify-content: space-between; gap: 8px; flex-wrap: wrap; align-items: center; }
+.badges { display: flex; gap: 6px; flex-wrap: wrap; }
+.risk { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 700; padding: 3px 10px; border-radius: 999px; text-transform: uppercase; letter-spacing: .04em; font-variant-numeric: tabular-nums; }
+.risk-critical { background: var(--danger-solid); color: #fff; }
+.risk-high { background: var(--danger-soft); color: var(--danger); }
+.risk-medium { background: var(--warn-soft); color: var(--warn); }
+.risk-lowconf { background: var(--surface); color: var(--warn); border: 1px dashed var(--warn); }
+.meta { font-size: 13px; color: var(--muted); }
+.card h4 { font-size: 18px; }
+.status-line { font-weight: 700; font-size: 15px; display: flex; gap: 6px; align-items: center; }
+.st-info { color: var(--accent); }
+.st-ok { color: var(--ok); }
+.st-warn { color: var(--warn); }
+.st-muted { color: var(--muted); }
+.summary { font-size: 15px; }
+.card-facts { display: flex; flex-wrap: wrap; gap: 6px; }
+.fact { font-size: 13px; padding: 2px 9px; border-radius: 6px; background: var(--surface-2); border: 1px solid var(--line); }
+.fact.ok { background: var(--ok-soft); color: var(--ok); border-color: transparent; font-weight: 700; }
+.caught { font-size: 14px; }
+.caught strong { display: block; font-size: 13px; color: var(--muted); text-transform: uppercase; letter-spacing: .06em; margin-bottom: 4px; }
+.caught ul { margin: 0; padding: 0; list-style: none; display: flex; flex-wrap: wrap; gap: 6px; }
+.caught li { background: var(--danger-soft); color: var(--danger); border-radius: 6px; padding: 2px 8px; font-weight: 700; font-size: 13px; }
+.hidden-note { display: flex; gap: 6px; align-items: center; font-size: 13px; color: var(--muted); }
+.card-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+.checkin { background: var(--accent-soft); border-radius: 10px; padding: 8px 12px; font-size: 14px; }
+.checkin b { color: var(--accent); }
+.compose { display: grid; gap: 8px; }
+.compose textarea { font: inherit; font-size: 15px; padding: 10px; border-radius: 10px; border: 1px solid var(--line); background: var(--surface-2); color: var(--ink); resize: vertical; min-height: 84px; }
+.confirm { background: var(--danger-soft); border-radius: 10px; padding: 10px 12px; display: grid; gap: 8px; font-size: 14px; }
+
+/* Comparison strip */
+.compare { background: var(--surface); border: 1px solid var(--line); border-radius: 18px; padding: clamp(16px, 2vw, 22px); display: grid; gap: 14px; box-shadow: var(--shadow); }
+.compare-head { display: flex; justify-content: space-between; align-items: end; gap: 10px; flex-wrap: wrap; }
+.compare-head h2 { font-family: var(--font-display); font-size: 22px; }
+.legend { display: flex; gap: 16px; font-size: 14px; color: var(--muted); flex-wrap: wrap; }
+.legend span { display: inline-flex; align-items: center; gap: 6px; }
+.sw { width: 12px; height: 12px; border-radius: 3px; display: inline-block; }
+.compare-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+@media (max-width: 1080px) { .compare-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 560px) { .compare-grid { grid-template-columns: 1fr; } }
+.cmp { border: 1px solid var(--line); border-radius: 12px; overflow: hidden; display: grid; grid-template-rows: auto 1fr auto; }
+.cmp h3 { font-size: 15px; padding: 10px 14px; background: var(--surface-2); border-bottom: 1px solid var(--line); display: flex; justify-content: space-between; gap: 8px; }
+.cmp h3 em { font-style: normal; font-size: 11px; font-weight: 700; color: var(--accent); background: var(--accent-soft); padding: 2px 7px; border-radius: 999px; align-self: center; }
+.cmp-old { padding: 10px 14px; font-size: 14px; color: var(--muted); display: grid; gap: 2px; }
+.cmp-new { padding: 10px 14px; font-size: 14px; background: var(--accent-soft); display: grid; gap: 2px; }
+.cmp-tag { font-size: 11px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; }
+.cmp-old .cmp-tag { color: var(--muted); }
+.cmp-new .cmp-tag { color: var(--accent); }
+.foot { font-size: 13px; color: var(--muted); text-align: center; max-width: 95ch; margin: 0 auto; }
+
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation: none !important; transition: none !important; }
+}
+</style>
+</head>
+<body>
+<div id="root"></div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/react/18.3.1/umd/react.production.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/react-dom/18.3.1/umd/react-dom.production.min.js"></script>
+<script src="https://unpkg.com/@babel/standalone@7.24.7/babel.min.js"></script>
+<script type="text/babel" data-presets="react">
+const { useState, useEffect, useRef } = React;
+
+const REDUCED = typeof window !== "undefined" && window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+const T = (ms) => (REDUCED ? Math.min(ms, 150) : ms);
+const nowTime = () => new Date().toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
+
+/* ---------- Scenario data ---------- */
+const SCENARIOS = {
+  email: {
+    tab: "Email", tabNote: "Medicare / Social Security", icon: "mail", noun: "email",
+    channel: "Email", risk: "High", score: 94, check: "email",
+    careTitle: "Email posing as Medicare",
+    careSummary: "A faked “From: Medicare” email asked Margaret to verify her Medicare and Social Security numbers within 24 hours.",
+    headline: "Margaret, Medicare did not send this email.",
+    flags: [
+      { n: 1, title: "The “From” line was faked.", text: "It says @medicare.gov, but it failed all of Medicare’s ID checks, and replies would go to a look-alike address." },
+      { n: 2, title: "It’s trying to rush you.", text: "A 24-hour deadline is a pressure trick. Medicare doesn’t cancel coverage with a countdown email." },
+      { n: 3, title: "It asks for your Medicare and Social Security numbers.", text: "Medicare won’t email you asking for these numbers." },
+      { n: 4, title: "It mentions your doctor to seem trustworthy.", text: "Scammers can find details like this online or from data leaks. Knowing them doesn’t make the email real." },
+    ],
+    why: "With your Medicare and Social Security numbers, someone could bill Medicare in your name or open accounts as you.",
+    action: "Don’t click anything. If you’re worried about your coverage, call Medicare at 1-800-633-4227 (1-800-MEDICARE).",
+    org: "Medicare",
+    verifySteps: [
+      "Finding Medicare’s official contact on medicare.gov (not the one in the email)",
+      "Asking Medicare whether they sent this email",
+      "Medicare confirms: they did not send it",
+      "Reporting it to Medicare’s fraud team",
+    ],
+    verifyResult: "Medicare says this email is not from them. I reported it for you.",
+    verifyRef: "MED-48213",
+    overrideNote: "The link and the attachment will work again.",
+  },
+  text: {
+    tab: "Text message", tabNote: "Bank fraud alert", icon: "chat", noun: "text message",
+    channel: "Text message", risk: "Critical", score: 98, check: null,
+    careTitle: "Text posing as Harbor Trust Bank",
+    careSummary: "Fake fraud alert tried to get Margaret to tap a link and read her one-time login code to a caller. Money could move within minutes.",
+    headline: "Margaret, this text is not from your bank.",
+    flags: [
+      { n: 1, title: "The link doesn’t go to Harbor Trust.", text: "“htb-secure-alerts.co” is a look-alike address, not your bank’s website." },
+      { n: 2, title: "A big charge and a 30-minute freeze.", text: "These are meant to scare you into acting before you have time to think." },
+      { n: 3, title: "It wants you to read a code to a caller.", text: "That code is a key to your account. A real bank employee will never ask you to read it to them. Even the code message says not to share it." },
+      { n: 4, title: "It came from an unknown phone number.", text: "Harbor Trust’s alerts don’t come from a regular number like this one." },
+    ],
+    why: "If the caller gets that code, they can sign in as you and move money out of your account within minutes.",
+    action: "Don’t reply or tap the link. If the phone rings, hang up. Call the number on the back of your Harbor Trust card.",
+    org: "Harbor Trust Bank",
+    verifySteps: [
+      "Calling Harbor Trust’s fraud line, using the number on the back of your card (not the one in the text)",
+      "Checking your account for a $1,249 charge",
+      "Harbor Trust confirms: they sent no alert, and there is no such charge",
+      "Reporting the fake number and link to Harbor Trust",
+    ],
+    verifyResult: "Harbor Trust says this text is not from them. Your card is not frozen and your money is safe. I reported it for you.",
+    verifyRef: "HTB-77105",
+    overrideNote: "The link will work again.",
+  },
+  web: {
+    tab: "Web page", tabNote: "Utility bill payment", icon: "globe", noun: "web page",
+    channel: "Web page", risk: "High", score: 92, check: "site",
+    careTitle: "Copied Riverside Energy bill page",
+    careSummary: "A fake bill-pay page with a mismatched site ID threatened a same-day shutoff and asked for Margaret’s password and full card number.",
+    headline: "Margaret, this is a copy of the Riverside Energy website.",
+    flags: [
+      { n: 1, title: "The site’s ID doesn’t match.", text: "Its ID card belongs to “riverside-energy-billpay.net”, not Riverside Energy. The padlock only means the connection is private, not that the site is real." },
+      { n: 2, title: "A same-day shutoff threat.", text: "Utilities send written notices well before any shutoff. A “today only” deadline is a pressure trick." },
+      { n: 3, title: "It asks for your password and full card details together.", text: "That would give them your account and your card at the same time." },
+      { n: 4, title: "It offers gift cards or Zelle.", text: "Real utility companies don’t ask to be paid with gift cards." },
+    ],
+    why: "Anything typed here goes to the scammer, not Riverside Energy. They could charge your card and lock you out of your real account.",
+    action: "Close this page. To check your bill, call the phone number printed on your paper Riverside Energy bill.",
+    org: "Riverside Energy",
+    verifySteps: [
+      "Opening your real account at riversideenergy.com",
+      "Checking your balance and any shutoff notices",
+      "Riverside Energy confirms: no past-due balance and no shutoff scheduled",
+      "Reporting the fake site to Riverside Energy",
+    ],
+    verifyResult: "Your real Riverside Energy account is paid up and there’s no shutoff. I reported the fake site.",
+    verifyRef: "RE-30922",
+    overrideNote: "The page will work again.",
+  },
+  groom: {
+    tab: "Friendly texts", tabNote: "New friend, money talk", icon: "users", noun: "conversation",
+    channel: "Text conversation", risk: "Medium", score: 64, check: null, lowerConfidence: true,
+    careTitle: "Possible friendship investment scam",
+    careSummary: "A new contact Margaret has texted with for four weeks is now urging her to send $500 to an investment app and to keep it from family.",
+    headline: "Margaret, I’d like you to take a careful look at this conversation.",
+    flags: [
+      { n: 1, title: "It started with a “wrong number” text.", text: "Many friendship scams begin this way. The stranger then keeps chatting." },
+      { n: 2, title: "The friendship grew fast, with shared sadness.", text: "Talking about a late spouse builds trust quickly. Scammers often do this on purpose." },
+      { n: 3, title: "The talk turned to easy money.", text: "Big profits and a balance screenshot are common bait. Screenshots are easy to fake." },
+      { n: 4, title: "She asks you to keep it from your son.", text: "A real friend won’t ask you to keep money decisions secret from family." },
+      { n: 5, title: "There’s a deadline.", text: "“The bonus ends Friday” is pressure to send money before you can check." },
+    ],
+    why: "The app may show your money growing, but the numbers are usually fake. When you try to take money out, new fees appear, and the money is gone.",
+    action: "Don’t send money or download that app. Talk it over with Daniel or someone you trust first. A real friend won’t mind waiting.",
+    org: "official investment lists",
+    verifySteps: [
+      "Looking up “Aurora Capital Exchange” on the official lists of registered investment firms (SEC and FINRA BrokerCheck)",
+      "Not found on any official list",
+      "Preparing a report for the FTC at ReportFraud.ftc.gov",
+    ],
+    verifyResult: "Aurora Capital Exchange is not a registered investment firm. I prepared a report for the FTC. I can’t confirm who Linda really is.",
+    verifyRef: "FTC-DRAFT-2611",
+    overrideNote: "I’ll stop showing this warning for this conversation.",
+  },
+};
+const ORDER = ["email", "text", "web", "groom"];
+
+/* Freeze & Identify: who Margaret thinks sent the email */
+const GUESSES = [
+  { id: "medicare", label: "Medicare", match: true, res: "Claims match",
+    compare: "You thought Medicare. The email claims to be from Medicare too. Let’s see if that’s true." },
+  { id: "ssa", label: "Social Security", match: false, res: "No match",
+    compare: "You thought Social Security. The email actually claims to be from Medicare, not Social Security." },
+  { id: "bank", label: "My bank", match: false, res: "No match",
+    compare: "You thought your bank. Nothing in this email comes from Harbor Trust. It claims to be Medicare." },
+  { id: "family", label: "A family member", match: false, res: "No match",
+    compare: "You thought family. This address isn’t in your contacts and has never written to you. It claims to be Medicare." },
+  { id: "unsure", label: "I’m not sure", match: true, res: "Checking claim",
+    compare: "That’s fine. The email claims to be from Medicare, so let’s check that." },
+];
+
+function emailRows(guessId) {
+  const g = GUESSES.find((x) => x.id === guessId) || GUESSES[4];
+  return [
+    { tech: "YOUR ANSWER", label: "Who you thought sent it", plain: g.compare, res: g.res, fail: !g.match },
+    { tech: "REPLY-TO", label: "Where replies would go", plain: "To “@medicare-benefit-gov.com”, a look-alike address. Real Medicare replies stay at medicare.gov.", res: "Mismatch", fail: true },
+    { tech: "SPF", label: "Approved sender list", plain: "The computer that sent this is not on Medicare’s list of approved senders.", res: "Fail", fail: true },
+    { tech: "DKIM", label: "Digital seal", plain: "There is no valid Medicare digital signature, like a letter missing its official seal.", res: "Fail", fail: true },
+    { tech: "DMARC", label: "Medicare’s own rules", plain: "Medicare publishes rules telling email services to distrust messages that fail these checks. This one fails them.", res: "Fail", fail: true },
+  ];
+}
+const EMAIL_TECH = `From: "Medicare Benefit Services" <notices@medicare.gov>
+Reply-To: help@medicare-benefit-gov.com
+Authentication-Results: mx.mail-provider.example;
+  spf=fail (medicare.gov does not designate 203.0.113.47
+            as permitted sender) smtp.mailfrom=medicare.gov;
+  dkim=none (no signature for d=medicare.gov);
+  dmarc=fail header.from=medicare.gov`;
+
+const SITE_ROWS = [
+  { tech: "CERTIFICATE NAME", label: "Name on the site’s ID", plain: "Issued to “riverside-energy-billpay.net”. The real site is “riversideenergy.com”.", res: "Doesn’t match", fail: true },
+  { tech: "CERTIFICATE AUTHORITY", label: "Who vouched for it", plain: "An automatic free service, not the trusted authority that vouches for the real Riverside Energy site.", res: "Not the real one", fail: true },
+  { tech: "ORGANIZATION CHECK", label: "Was the company checked?", plain: "No. This ID only proves someone controls this web address. It doesn’t prove they are Riverside Energy.", res: "Not checked", fail: true },
+  { tech: "ISSUE DATE", label: "How new is the ID?", plain: "Issued 2 days ago, for a web address created this week.", res: "Brand new", fail: true },
+];
+const SITE_TECH = `This site's certificate
+  Subject:  CN=riverside-energy-billpay.net
+  Issuer:   CN=QuickSSL Free DV CA R2      (demo name)
+  Type:     Domain Validated (no company identity)
+  Valid:    Nov 25, 2026 - Feb 23, 2027
+
+Expected for the real Riverside Energy site
+  Subject:  CN=riversideenergy.com, O=Riverside Energy Co.
+  Issuer:   CN=TrustLine OV CA             (demo name)
+  Type:     Organization Validated`;
+
+const HISTORY = [
+  { id: "h1", channel: "Text message", title: "Fake package redelivery fee", risk: "High", score: 88,
+    summary: "Text asked for a $1.99 redelivery fee on a look-alike postal website.", flags: ["Look-alike web address", "Small fee to collect card details"],
+    status: "blocked", time: "Yesterday, 4:18 PM" },
+  { id: "h2", channel: "Email", title: "Sweepstakes “winner” notice", risk: "Medium", score: 71,
+    summary: "Email said she won $850,000 and asked for a $49 processing fee.", flags: ["Prize she never entered", "Fee required to collect"],
+    status: "blocked", time: "Tue, 9:05 AM" },
+];
+
+const STATUS = {
+  identifying: { label: "Links frozen. Margaret is telling the AI who she thinks sent it.", cls: "st-info", icon: "lock" },
+  viewing:     { label: "AI paused it. Margaret is deciding what to do.", cls: "st-info", icon: "pause" },
+  verifying:   { label: "AI is checking with the organization for Margaret.", cls: "st-info", icon: "search" },
+  verified:    { label: "Organization confirmed it’s a scam. AI reported it.", cls: "st-ok", icon: "check" },
+  blocked:     { label: "Margaret followed the AI’s advice and blocked it.", cls: "st-ok", icon: "check" },
+  closed:      { label: "Margaret moved on without clicking anything.", cls: "st-ok", icon: "check" },
+  asked:       { label: "Margaret asked for your help.", cls: "st-warn", icon: "help" },
+  override:    { label: "Margaret chose to continue past the warning.", cls: "st-warn", icon: "unlock" },
+  safe:        { label: "You marked this as safe.", cls: "st-muted", icon: "check" },
+};
+const RISK_CLASS = { Critical: "risk-critical", High: "risk-high", Medium: "risk-medium" };
+
+const COMPARE = [
+  { k: "When it acts",
+    old: "Scam checkers wait until Margaret feels suspicious, then she has to copy and paste the message into a tool.",
+    neu: "Checks every email, text and web page the moment it appears, before she taps anything." },
+  { k: "Proving who sent it", tag: "New in V3",
+    old: "Spam filters check sender ID silently. If a fake gets through, nothing explains why it’s fake.",
+    neu: "Freezes links, asks who she thinks sent it, then shows the sender or site ID failing against the real organization’s rules." },
+  { k: "Protecting money",
+    old: "Bank fraud alerts usually arrive after the login or the transfer has happened.",
+    neu: "Stops the click, the typed card number or the read-back code before any money can move." },
+  { k: "Scams with no bad links", tag: "New in V3",
+    old: "Link and malware scanners see nothing wrong in a friendly chat, so relationship scams pass straight through.",
+    neu: "Watches for behavior patterns over weeks (secrecy, money talk, deadlines) and says plainly when it’s less sure." },
+  { k: "False alarms", tag: "New in V3",
+    old: "Hard blocks with no way through. Frustrated people switch protection off.",
+    neu: "She can ask the AI to verify with the company, or continue after one calm confirmation." },
+  { k: "Family involvement",
+    old: "Caregivers either get full access to accounts and messages, or nothing at all.",
+    neu: "Family sees only flagged high-risk attempts in plain English, with one-tap check-ins." },
+];
+
+/* ---------- Icons ---------- */
+function Icon({ name, size = 20 }) {
+  const p = {
+    shield: <path d="M12 3l7 3v6c0 4.5-3 7.7-7 9-4-1.3-7-4.5-7-9V6l7-3z" />,
+    check: <path d="M5 12.5l4.5 4.5L19 7.5" />,
+    pause: <><rect x="7" y="5" width="3.5" height="14" rx="1" /><rect x="13.5" y="5" width="3.5" height="14" rx="1" /></>,
+    mail: <><rect x="3" y="5" width="18" height="14" rx="2" /><path d="M3.5 6.5l8.5 6.5 8.5-6.5" /></>,
+    chat: <path d="M4 5h16v11H9l-5 4V5z" />,
+    globe: <><circle cx="12" cy="12" r="9" /><path d="M3 12h18M12 3c2.8 3 2.8 15 0 18M12 3c-2.8 3-2.8 15 0 18" /></>,
+    users: <><circle cx="9" cy="8" r="3.5" /><path d="M2.5 20a6.5 6.5 0 0113 0" /><circle cx="17" cy="9" r="2.5" /><path d="M16 14.5a5 5 0 016 5" /></>,
+    lock: <><rect x="5" y="11" width="14" height="10" rx="2" /><path d="M8 11V8a4 4 0 018 0v3" /></>,
+    unlock: <><rect x="5" y="11" width="14" height="10" rx="2" /><path d="M8 11V8a4 4 0 017.5-2" /></>,
+    help: <><circle cx="12" cy="12" r="9" /><path d="M9.5 9.5a2.5 2.5 0 114 2c-1 .6-1.5 1.2-1.5 2.3" /><path d="M12 17h.01" /></>,
+    search: <><circle cx="11" cy="11" r="7" /><path d="M20 20l-4-4" /></>,
+    speaker: <><path d="M4 10v4h4l5 4V6L8 10H4z" /><path d="M16.5 9a4 4 0 010 6" /></>,
+    heart: <path d="M12 20s-7-4.4-7-10a4 4 0 017-2.6A4 4 0 0119 10c0 5.6-7 10-7 10z" />,
+    clip: <path d="M20 11.5l-8 8a5 5 0 01-7-7l8.5-8.5a3.5 3.5 0 015 5L10 17.5a2 2 0 01-3-3l7.5-7.5" />,
+    idcard: <><rect x="3" y="5" width="18" height="14" rx="2" /><circle cx="9" cy="11" r="2.5" /><path d="M5.5 16.5a3.5 3.5 0 017 0M14.5 10h4M14.5 13.5h3" /></>,
+    gauge: <><path d="M4 16a8 8 0 1116 0" /><path d="M12 16l3.5-4.5" /></>,
+    reset: <><path d="M4 12a8 8 0 108-8 8 8 0 00-6.3 3" /><path d="M4 4v4h4" /></>,
+  }[name];
+  return (
+    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">{p}</svg>
+  );
+}
+
+/* ---------- Red-flag highlight ---------- */
+function makeFlag(on, focus, select) {
+  return function F({ n, children }) {
+    if (!on) return <span>{children}</span>;
+    return (
+      <mark className={"flag" + (focus === n ? " is-focused" : "")} data-flag={n} role="button" tabIndex={0}
+        onClick={(e) => { e.stopPropagation(); select(n); }}
+        onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); select(n); } }}
+        aria-label={"Red flag " + n}>
+        {children}<sup className="flag-n">{n}</sup>
+      </mark>
+    );
+  };
+}
+
+/* ---------- Scam mockups ---------- */
+function EmailScam({ F, locked, frozen }) {
+  return (
+    <div>
+      <div className="mail-bar"><span>Inbox › Message</span><span>Today, 9:47 AM</span></div>
+      <div className="mail-head">
+        <div className="mail-row"><span className="lbl">From</span><span>Medicare Benefit Services &lt;<F n={1}>notices@medicare.gov</F>&gt;</span></div>
+        <div className="mail-row"><span className="lbl">Reply-To</span><span><F n={1}>help@medicare-benefit-gov.com</F></span></div>
+        <div className="mail-row"><span className="lbl">To</span><span>Margaret Ellis</span></div>
+        <div className="mail-subject"><F n={2}>ACTION REQUIRED: Your Medicare coverage will be suspended in 24 hours</F></div>
+      </div>
+      <div className="mail-body">
+        <p>Dear Margaret,</p>
+        <p>We are updating beneficiary records in Hartford County. <F n={4}>Following your October 14 visit with Dr. Anita Patel at Eastside Heart Center</F>, your Part B file was marked incomplete.</p>
+        <p>To keep your coverage active, <F n={3}>please confirm your Medicare number and Social Security number</F> using the secure link below <F n={2}>before 5:00 PM tomorrow</F>. Unverified files will be suspended and claims returned unpaid.</p>
+        <div className="cta-wrap">
+          <button type="button" className={"fake-cta" + (frozen ? " is-frozen" : "")} aria-disabled={frozen} onClick={() => locked(3)}>
+            {frozen && <Icon name="lock" size={18} />}Verify My Coverage Now
+          </button>
+          <span className="link-dest">Link goes to: medicare-benefit-gov.com/verify</span>
+        </div>
+        <button type="button" className={"attach" + (frozen ? " is-frozen" : "")} aria-disabled={frozen} onClick={() => locked(3)}>
+          <Icon name="clip" size={18} />Coverage_Verification_Form.pdf
+          {frozen && <span className="frozen-tag"><Icon name="lock" size={12} />Frozen</span>}
+        </button>
+        <p className="fake-small">Medicare Beneficiary Services · Please do not reply to this message</p>
+      </div>
+    </div>
+  );
+}
+
+function TextScam({ F, locked }) {
+  return (
+    <div className="phone">
+      <div className="phone-top"><span className="num"><F n={4}>+1 (213) 555-0187</F></span><small>Text Message · Today 10:42 AM</small></div>
+      <div className="bubble">
+        Harbor Trust Bank ALERT: <F n={2}>Did you attempt a $1,249.00 purchase at ElectroMax Online?</F> If this was NOT you, secure your account now:{" "}
+        <F n={1}><button type="button" className="sms-link" onClick={(e) => { e.stopPropagation(); locked(1); }}>htb-secure-alerts.co/m-ellis</button></F>
+      </div>
+      <div className="bubble">
+        <F n={2}>Your card will be frozen in 30 minutes</F> unless confirmed. A Harbor Trust fraud specialist will call you shortly. <F n={3}>Please read them the 6-digit code we send so they can confirm it’s you.</F>
+      </div>
+      <p className="bubble-time">10:43 AM</p>
+      <div className="bubble">Harbor Trust: Your verification code is 482913. <F n={3}>Do not share this code with anyone.</F></div>
+    </div>
+  );
+}
+
+function WebScam({ F, locked }) {
+  return (
+    <div>
+      <div className="browser-bar">
+        <span className="browser-dots"><i /><i /><i /></span>
+        <span className="url"><Icon name="lock" size={14} /><F n={1}>https://riverside-energy-billpay.net/account/login</F></span>
+      </div>
+      <div className="util-brand">Riverside Energy <small>Online Bill Pay</small></div>
+      <div className="util-alert"><F n={2}>FINAL NOTICE: Your power will be shut off TODAY at 4:00 PM</F></div>
+      <div className="util-grid">
+        <div className="util-due"><span>Past-due balance · account ending 3307</span><strong>$187.42</strong></div>
+        <form className="util-form" onSubmit={(e) => { e.preventDefault(); locked(3); }}>
+          <label className="full" htmlFor="u-email">Email<input id="u-email" disabled placeholder="m.ellis@…" /></label>
+          <label className="full" htmlFor="u-pass"><F n={3}>Password</F><input id="u-pass" type="password" disabled placeholder="••••••••" /></label>
+          <label className="full" htmlFor="u-card"><F n={3}>Card number</F><input id="u-card" disabled placeholder="1234 5678 9012 3456" /></label>
+          <label htmlFor="u-exp">Expiration<input id="u-exp" disabled placeholder="MM / YY" /></label>
+          <label htmlFor="u-cvv"><F n={3}>Security code (CVV)</F><input id="u-cvv" disabled placeholder="123" /></label>
+          <button type="submit" className="util-pay full">Pay $187.42 &amp; Stop Shutoff</button>
+        </form>
+        <p className="util-alt"><F n={4}>Faster reconnection: pay with a gift card or Zelle</F></p>
+      </div>
+    </div>
+  );
+}
+
+function GroomThread({ F }) {
+  return (
+    <div className="phone">
+      <div className="phone-top"><span className="num">Linda</span><small>New contact · added Oct 30 · 31 messages</small></div>
+      <p className="day">Thu, Oct 30</p>
+      <div className="bubble"><F n={1}>Hi Susan, are we still on for tea Thursday?</F> 😊</div>
+      <div className="bubble me">I think you have the wrong number. I’m Margaret.</div>
+      <div className="bubble"><F n={1}>Oh how embarrassing, I’m so sorry Margaret! I’m Linda, I just moved to Hartford.</F> You sound lovely though.</div>
+      <p className="day">Mon, Nov 3</p>
+      <div className="bubble">Good morning Margaret! My roses survived the frost 🌹 Do you garden?</div>
+      <div className="bubble me">Tomatoes mostly! And a few herbs.</div>
+      <p className="day">Sun, Nov 9</p>
+      <div className="bubble"><F n={2}>My late husband used to say tomatoes are love you can eat. I miss him most on Sundays.</F></div>
+      <div className="bubble me">I’m so sorry. I lost my Robert in 2019. Sundays are hard for me too.</div>
+      <div className="bubble"><F n={2}>We understand each other. I’m so glad I texted the wrong number 💛</F></div>
+      <p className="day">Sun, Nov 16</p>
+      <div className="bubble"><F n={3}>My nephew works in finance and showed me a crypto trading platform. I made $4,300 last month!</F> It’s how I’m paying for my granddaughter’s college now.</div>
+      <div className="bubble me">Goodness, that’s a lot. I don’t know anything about that.</div>
+      <p className="day">Sat, Nov 22</p>
+      <div className="bubble">
+        I could show you, just start with $500. The app is called Aurora Capital Exchange. Here’s my account:
+        <div className="fake-shot" aria-label="Screenshot Linda sent">
+          <span><F n={3}>Aurora Capital Exchange · Total balance</F></span>
+          <strong>$186,420.55</strong>
+          <span className="up">+38.2% this month</span>
+        </div>
+      </div>
+      <p className="day">Today</p>
+      <div className="bubble"><F n={4}>Don’t tell your son yet, he might not understand.</F> Let’s surprise him when you’ve made enough for that cruise you wanted! <F n={5}>Can you send the $500 today? The new-member bonus ends Friday.</F></div>
+    </div>
+  );
+}
+const VIEWS = { email: EmailScam, text: TextScam, web: WebScam, groom: GroomThread };
+
+/* ---------- AI panel pieces ---------- */
+function IdCheck({ kind, rows, shown, guessLabel }) {
+  const done = shown >= rows.length;
+  const title = kind === "email" ? "Sender ID Check" : "Site ID Check";
+  const sub = kind === "email" ? "Checked against Medicare’s real email rules" : "Checked against the real riversideenergy.com";
+  return (
+    <div className="check" aria-live="polite">
+      <div className="check-head">
+        <span><Icon name={kind === "email" ? "shield" : "idcard"} size={18} />{title}</span>
+        <small>{sub}</small>
+      </div>
+      {rows.map((r, i) => {
+        const visible = i < shown;
+        const running = i === shown && !done;
+        return (
+          <div key={r.tech} className={"check-row" + (visible ? "" : " is-pending")}>
+            <div>
+              <span className="tech">{r.tech}</span>
+              <span className="label">{r.label}</span>
+              {visible && <span className="plain">{r.plain}</span>}
+            </div>
+            {visible ? (
+              <span className={"res " + (r.fail ? "res-fail" : "res-neutral")}>{r.res}</span>
+            ) : running ? (
+              <span className="res res-neutral"><span className="spinner sm" />Checking</span>
+            ) : (
+              <span className="res res-neutral">Waiting</span>
+            )}
+          </div>
+        );
+      })}
+      {done && (
+        <div className="check-sum">
+          {kind === "email" ? (
+            <>
+              <span>Result: Medicare did not send this. The “From” line was faked.</span>
+              <small>Many email services would block a message like this. It reached you anyway, so the links stay frozen.</small>
+            </>
+          ) : (
+            <>
+              <span>Result: This site is not Riverside Energy.</span>
+              <small>The padlock only means the connection is private. It doesn’t prove who is on the other end.</small>
+            </>
+          )}
+        </div>
+      )}
+      {done && (
+        <details className="tech-details">
+          <summary>Technical details (for family or a helper)</summary>
+          <pre>{kind === "email" ? EMAIL_TECH : SITE_TECH}</pre>
+        </details>
+      )}
+    </div>
+  );
+}
+
+function LowerConfidence() {
+  return (
+    <div className="confidence">
+      <Icon name="gauge" size={24} />
+      <div className="confidence-body">
+        <strong>Lower confidence · Hard to detect</strong>
+        <div className="meter" aria-label="How sure the AI is: moderate"><i className="on" /><i className="on" /><i className="on" /><i /><i /><span>How sure I am: moderate</span></div>
+        <p>There are no bad links or fake websites here, so the usual checks find nothing. I’m going by the pattern of the conversation, which is much harder to judge. I could be wrong about Linda.</p>
+        <div className="nothing-to-scan"><span>No links</span><span>No attachments</span><span>No fake sender to prove</span></div>
+        <p className="research-note">Relationship scams are an open research challenge. This alert comes from behavior patterns over four weeks, so it is less certain than the sender and site ID checks.</p>
+      </div>
+    </div>
+  );
+}
+
+function VerifyBox({ s, step, done }) {
+  return (
+    <div className="verify" aria-live="polite">
+      <h4><Icon name="search" size={20} />Checking with {s.org} for you</h4>
+      <ol className="vsteps">
+        {s.verifySteps.map((t, i) => {
+          const st = i < step ? "done" : i === step && !done ? "running" : "pending";
+          return (
+            <li key={i} className={"vstep " + st}>
+              <span className="ico">{st === "done" ? <Icon name="check" size={20} /> : st === "running" ? <span className="spinner sm" /> : <i />}</span>
+              <span>{t}</span>
+            </li>
+          );
+        })}
+      </ol>
+      {done && (
+        <div className="verify-result" role="status">
+          <strong>{s.verifyResult}</strong>
+          <span className="ref">Report reference {s.verifyRef} (demo)</span>
+        </div>
+      )}
+      <p className="research-note">Demo: a real version would contact each organization through its official fraud-reporting channel, never through contact details found in the message.</p>
+    </div>
+  );
+}
+
+/* ---------- Caregiver alert card ---------- */
+function CareCard({ ev, isNew, onCheckin, onSafe }) {
+  const s = ev.scenarioId ? SCENARIOS[ev.scenarioId] : null;
+  const d = s
+    ? { channel: s.channel, title: s.careTitle, risk: s.risk, score: s.score, summary: s.careSummary, flags: s.flags.map((f) => f.title.replace(/\.$/, "")), lower: s.lowerConfidence, org: s.org }
+    : ev;
+  const st = STATUS[ev.status];
+  const [composing, setComposing] = useState(false);
+  const [confirming, setConfirming] = useState(false);
+  const defaultMsg =
+    ev.status === "asked" ? "Hi Mom, you did exactly the right thing by asking. That message is a scam, so please don’t click anything, send money or call any number in it. I’ll call you in a few minutes. Love, Dan"
+    : ev.status === "override" ? "Hi Mom, I saw you went ahead with that message. That’s okay, but please don’t share any codes, passwords or card numbers, and don’t send money. Can I call you in 5 minutes? Love, Dan"
+    : "Hi Mom, I saw the AI caught a scam and you handled it perfectly. Nothing else for you to do. Talk tonight! Love, Dan";
+  const [draft, setDraft] = useState(defaultMsg);
+  useEffect(() => { if (!composing) setDraft(defaultMsg); }, [ev.status]);
+
+  return (
+    <li className={"card status-" + ev.status + (isNew ? " is-new" : "")}>
+      <div className="card-top">
+        <span className="badges">
+          <span className={"risk " + RISK_CLASS[d.risk]}>{d.risk} risk · {d.score}/100</span>
+          {d.lower && <span className="risk risk-lowconf">Lower confidence</span>}
+        </span>
+        <span className="meta">{d.channel} · {ev.time}</span>
+      </div>
+      <h4>{d.title}</h4>
+      <p className={"status-line " + st.cls}><Icon name={st.icon} size={16} />{st.label}</p>
+      <p className="summary">{d.summary}</p>
+      {(ev.guess || ev.reported || ev.falseAlarm) && (
+        <div className="card-facts">
+          {ev.guess && <span className="fact">Margaret thought it was from: <b>{ev.guess}</b></span>}
+          {ev.reported && <span className="fact ok">Reported to {d.org}</span>}
+          {ev.falseAlarm && <span className="fact">Margaret flagged a possible false alarm</span>}
+        </div>
+      )}
+      <div className="caught">
+        <strong>Red flags the AI caught</strong>
+        <ul>{d.flags.map((f) => <li key={f}>{f}</li>)}</ul>
+      </div>
+      <p className="hidden-note"><Icon name="lock" size={14} />Original message hidden for Margaret’s privacy</p>
+      {(ev.checkins || []).map((c, i) => (
+        <p className="checkin" key={i}><b>Check-in sent {c.time}:</b> {c.text}</p>
+      ))}
+      {ev.status !== "safe" && !composing && !confirming && (
+        <div className="card-actions">
+          <button type="button" className={"btn " + (ev.status === "asked" || ev.status === "override" ? "btn-primary" : "btn-ghost")} onClick={() => setComposing(true)}>
+            <Icon name="heart" size={16} />Send Reassuring Check-In
+          </button>
+          <button type="button" className="btn btn-ghost" onClick={() => setConfirming(true)}>
+            <Icon name="check" size={16} />Mark as Safe
+          </button>
+        </div>
+      )}
+      {composing && (
+        <div className="compose">
+          <label className="sr-only" htmlFor={"msg-" + ev.id}>Check-in message to Margaret</label>
+          <textarea id={"msg-" + ev.id} value={draft} onChange={(e) => setDraft(e.target.value)} />
+          <div className="card-actions">
+            <button type="button" className="btn btn-primary" onClick={() => { onCheckin(ev.id, draft.trim() || defaultMsg); setComposing(false); }}>Send to Margaret</button>
+            <button type="button" className="btn btn-ghost" onClick={() => setComposing(false)}>Cancel</button>
+          </div>
+        </div>
+      )}
+      {confirming && (
+        <div className="confirm">
+          <span>The AI rated this <b>{d.risk.toLowerCase()} risk</b>. Marking it safe tells Margaret it’s OK to open. Are you sure?</span>
+          <div className="card-actions">
+            <button type="button" className="btn btn-danger-ghost" onClick={() => { onSafe(ev.id); setConfirming(false); }}>Yes, mark as safe</button>
+            <button type="button" className="btn btn-ghost" onClick={() => setConfirming(false)}>Keep it blocked</button>
+          </div>
+        </div>
+      )}
+    </li>
+  );
+}
+
+/* ---------- App ---------- */
+const POST = ["intercepted", "verifying", "verified", "confirmOverride", "overridden", "blocked", "asked"];
+
+function initialState() {
+  return {
+    events: [{ id: "e1", scenarioId: "email", time: nowTime(), status: "identifying", checkins: [] }, ...HISTORY.map((h) => ({ ...h, checkins: [] }))],
+  };
+}
+
+function App() {
+  const init = useRef(initialState()).current;
+  const [scenarioId, setScenarioId] = useState("email");
+  const [phase, setPhase] = useState("identify"); // scanning | identify | checking | intercepted | verifying | verified | confirmOverride | overridden | blocked | asked
+  const [guess, setGuess] = useState(null);
+  const [checkStep, setCheckStep] = useState(0);
+  const [verifyStep, setVerifyStep] = useState(0);
+  const [events, setEvents] = useState(init.events);
+  const [currentId, setCurrentId] = useState("e1");
+  const [newId, setNewId] = useState(null);
+  const [focus, setFocus] = useState(null);
+  const [inbox, setInbox] = useState(null);
+  const [toast, setToast] = useState(null);
+  const timer = useRef(null);
+  const toastTimer = useRef(null);
+  const aiRef = useRef(null);
+
+  const s = SCENARIOS[scenarioId];
+  const View = VIEWS[scenarioId];
+  const flagsOn = POST.includes(phase);
+  const frozen = !(phase === "overridden");
+  const F = makeFlag(flagsOn, focus, (n) => setFocus(n));
+  const rows = s.check === "email" ? emailRows(guess) : s.check === "site" ? SITE_ROWS : [];
+
+  const updateEvent = (id, patch) => setEvents((evs) => evs.map((e) => (e.id === id ? { ...e, ...(typeof patch === "function" ? patch(e) : patch) } : e)));
+
+  useEffect(() => () => { clearTimeout(timer.current); clearTimeout(toastTimer.current); }, []);
+
+  useEffect(() => {
+    if (focus == null) return;
+    const el = document.querySelector('.device [data-flag="' + focus + '"]');
+    if (el) el.scrollIntoView({ block: "nearest", behavior: REDUCED ? "auto" : "smooth" });
+  }, [focus]);
+
+  // ID check animation: reveal one row at a time, then show the full assessment.
+  useEffect(() => {
+    if (phase !== "checking") return;
+    const t = checkStep < rows.length
+      ? setTimeout(() => setCheckStep((c) => c + 1), T(750))
+      : setTimeout(() => setPhase("intercepted"), T(700));
+    return () => clearTimeout(t);
+  }, [phase, checkStep]);
+
+  // Verify-with-organization animation.
+  useEffect(() => {
+    if (phase !== "verifying") return;
+    const t = verifyStep < s.verifySteps.length
+      ? setTimeout(() => setVerifyStep((v) => v + 1), T(1000))
+      : setTimeout(() => { setPhase("verified"); updateEvent(currentId, { status: "verified", reported: true }); }, T(300));
+    return () => clearTimeout(t);
+  }, [phase, verifyStep]);
+
+  function showToast(msg) {
+    setToast(msg);
+    clearTimeout(toastTimer.current);
+    toastTimer.current = setTimeout(() => setToast(null), 3400);
+  }
+
+  function locked(n) {
+    if (phase === "scanning") return;
+    if (phase === "overridden") { showToast("In the real product this would open now. Please be careful."); return; }
+    if (flagsOn) setFocus(n);
+    if (phase === "identify" || phase === "checking") showToast("Links and attachments are frozen until we know who sent this.");
+    else if (phase === "blocked") showToast("This was blocked. Nothing will open.");
+    else showToast("Paused for your safety. Nothing was opened.");
+  }
+
+  function selectScenario(id) {
+    if (id === scenarioId && !["blocked", "asked", "overridden", "verified"].includes(phase)) return;
+    clearTimeout(timer.current);
+    setEvents((evs) => evs.map((e) => (e.id === currentId && ["viewing", "identifying"].includes(e.status) ? { ...e, status: "closed" } : e)));
+    setScenarioId(id);
+    setFocus(null); setToast(null); setGuess(null); setCheckStep(0); setVerifyStep(0);
+    setPhase("scanning");
+    timer.current = setTimeout(() => {
+      const next = SCENARIOS[id].check === "email" ? "identify" : SCENARIOS[id].check === "site" ? "checking" : "intercepted";
+      const ev = { id: "e" + Date.now(), scenarioId: id, time: nowTime(), status: next === "identify" ? "identifying" : "viewing", checkins: [] };
+      setEvents((evs) => [ev, ...evs]);
+      setCurrentId(ev.id);
+      setNewId(ev.id);
+      setPhase(next);
+    }, T(1100));
+  }
+
+  function chooseGuess(gid) {
+    setGuess(gid);
+    setCheckStep(0);
+    setPhase("checking");
+    updateEvent(currentId, { guess: GUESSES.find((g) => g.id === gid).label, status: "viewing" });
+  }
+
+  function follow() { setPhase("blocked"); setFocus(null); updateEvent(currentId, { status: "blocked" }); }
+  function ask() { setPhase("asked"); setFocus(null); updateEvent(currentId, { status: "asked" }); }
+  function verify() { setVerifyStep(0); setPhase("verifying"); updateEvent(currentId, { status: "verifying" }); }
+  function startOverride() { setPhase("confirmOverride"); }
+  function cancelOverride() { setPhase(events.find((e) => e.id === currentId)?.reported ? "verified" : "intercepted"); }
+  function confirmOverride() { setPhase("overridden"); setFocus(null); updateEvent(currentId, { status: "override" }); }
+  function falseAlarm() { updateEvent(currentId, { falseAlarm: true }); showToast("Thank you. This helps me make fewer mistakes."); }
+
+  function sendCheckin(id, text) {
+    const t = nowTime();
+    updateEvent(id, (e) => ({ checkins: [...(e.checkins || []), { time: t, text }] }));
+    setInbox({ text, time: t });
+  }
+  function markSafe(id) {
+    updateEvent(id, { status: "safe" });
+    setInbox({ text: "I looked at that message and marked it safe. It’s OK to open.", time: nowTime() });
+  }
+
+  function reset() {
+    clearTimeout(timer.current);
+    setScenarioId("email"); setPhase("identify"); setGuess(null); setCheckStep(0); setVerifyStep(0);
+    setEvents(initialState().events); setCurrentId("e1"); setNewId(null); setFocus(null); setInbox(null); setToast(null);
+  }
+
+  function speak() {
+    try {
+      const parts = phase === "identify"
+        ? ["Before anything opens: who do you think sent this email? I’ve frozen the links and the attachment."]
+        : [s.headline, ...s.flags.map((f) => f.title + " " + f.text), "Why this is risky. " + s.why, "What to do. " + s.action];
+      const u = new SpeechSynthesisUtterance(parts.join(" "));
+      u.rate = 0.9;
+      window.speechSynthesis.cancel();
+      window.speechSynthesis.speak(u);
+    } catch (e) { /* speech not available in this viewer */ }
+  }
+  const canSpeak = typeof window !== "undefined" && "speechSynthesis" in window;
+
+  const stoppedCount = events.filter((e) => ["blocked", "closed", "verified"].includes(e.status)).length;
+  const needsCount = events.filter((e) => e.status === "asked" || e.status === "override").length;
+  const sorted = [...events].sort((a, b) => (["asked", "override"].includes(b.status)) - (["asked", "override"].includes(a.status)));
+
+  const strip = {
+    identify: { cls: "is-info", icon: "lock", text: "Links and attachments are frozen until we know who sent this." },
+    checking: { cls: "is-info", icon: "search", text: s.check === "site" ? "Checking this website’s ID…" : "Checking the sender’s ID…" },
+    intercepted: { cls: "", icon: "pause", text: "Paused by your AI Expert. Nothing can open until you decide." },
+    confirmOverride: { cls: "", icon: "pause", text: "Paused by your AI Expert. Nothing can open until you decide." },
+    verifying: { cls: "is-info", icon: "search", text: "Still paused while I check with " + s.org + "." },
+    verified: { cls: "", icon: "pause", text: s.org === "official investment lists" ? "Still paused. The investment app is not registered." : s.org + " confirmed this is a scam. Still paused." },
+    overridden: { cls: "is-warn", icon: "unlock", text: "Unlocked at your request. Please be careful." },
+    blocked: { cls: "is-ok", icon: "check", text: "Blocked and set aside. You’re safe." },
+    asked: { cls: "is-warn", icon: "help", text: "Still paused. Daniel has been asked to help." },
+  }[phase];
+
+  const showChoices = phase === "intercepted" || phase === "verified";
+
+  return (
+    <div className="app">
+      <header className="top">
+        <div>
+          <h1>Scam Interceptor <span>V3</span></h1>
+          <p>An AI security expert watches Margaret’s email, texts and web pages, proves when a sender or site is fake, explains it in plain English, and brings in family only when it matters.</p>
+          <div className="new-tags"><span>New: Freeze &amp; Identify (MobyPhish-inspired)</span><span>New: Site ID Check</span><span>New: Verify or Override</span><span>New: Friendship scam</span></div>
+        </div>
+        <div className="top-actions">
+          <span className="hint">Pick an example, answer as Margaret, then respond as Daniel on the right.</span>
+          <button type="button" className="btn btn-ghost" onClick={reset}><Icon name="reset" size={16} />Reset demo</button>
+        </div>
+      </header>
+
+      <main className="split">
+        {/* ---------- Senior side ---------- */}
+        <section className="pane" aria-labelledby="senior-title">
+          <div className="pane-head">
+            <div><p className="eyebrow">Senior’s screen</p><h2 id="senior-title">Margaret, age 74</h2></div>
+            <span className="chip chip-protect"><Icon name="shield" size={16} />AI Expert is on</span>
+          </div>
+
+          <div className="senior">
+            {inbox && (
+              <div className="inbox" role="status">
+                <Icon name="heart" size={22} />
+                <div className="inbox-body">
+                  <strong>Message from Daniel · {inbox.time}</strong>
+                  <p>{inbox.text}</p>
+                </div>
+                <button type="button" className="link-btn" onClick={() => setInbox(null)}>Close</button>
+              </div>
+            )}
+
+            <div className="picker" role="group" aria-label="Choose a scam example">
+              {ORDER.map((id) => (
+                <button type="button" key={id} className={"pick" + (id === scenarioId ? " is-on" : "")} aria-pressed={id === scenarioId} onClick={() => selectScenario(id)}>
+                  <Icon name={SCENARIOS[id].icon} size={24} />
+                  <span><strong>{SCENARIOS[id].tab}</strong><small>{SCENARIOS[id].tabNote}</small></span>
+                </button>
+              ))}
+            </div>
+
+            <div className={"device" + (phase === "blocked" ? " is-blocked" : "")}>
+              {strip && <div className={"paused-strip " + strip.cls}><Icon name={strip.icon} />{strip.text}</div>}
+              <div className={"device-body" + (scenarioId === "groom" ? " thread-scroll" : "")}><View F={F} locked={locked} frozen={frozen} /></div>
+              {phase === "scanning" && (
+                <div className="scan-overlay" role="status"><div><span className="spinner" />Your AI Expert is checking this {s.noun}…</div></div>
+              )}
+              {toast && <div className="device-toast" role="status">{toast}</div>}
+            </div>
+
+            <div className="ai" aria-live="polite" ref={aiRef}>
+              {phase === "scanning" && (
+                <div className="ai-wait"><span className="spinner" />Looking for warning signs before anything can open…</div>
+              )}
+
+              {phase === "identify" && (
+                <>
+                  <div className="ai-head">
+                    <span className="ai-avatar"><Icon name="lock" size={24} /></span>
+                    <div className="ai-head-text">
+                      <p className="eyebrow">AI Expert Assistant · Freeze &amp; Identify</p>
+                      <h3>Before anything opens: who do you think sent this email?</h3>
+                    </div>
+                    {canSpeak && <button type="button" className="speak" onClick={speak}><Icon name="speaker" size={16} />Read aloud</button>}
+                  </div>
+                  <p className="ai-lede">I’ve frozen the link and the attachment. Tap who you think it’s from, and I’ll check whether that’s really true. There’s no wrong answer.</p>
+                  <div className="guess-grid" role="group" aria-label="Who do you think sent this email?">
+                    {GUESSES.map((g) => (
+                      <button type="button" key={g.id} className="guess" onClick={() => chooseGuess(g.id)}>{g.label}</button>
+                    ))}
+                  </div>
+                </>
+              )}
+
+              {phase === "checking" && (
+                <>
+                  <div className="ai-head">
+                    <span className="ai-avatar"><Icon name={s.check === "site" ? "idcard" : "shield"} size={24} /></span>
+                    <div className="ai-head-text">
+                      <p className="eyebrow">AI Expert Assistant</p>
+                      <h3>{s.check === "site" ? "Checking this website’s ID card…" : "Checking who really sent this…"}</h3>
+                    </div>
+                  </div>
+                  <IdCheck kind={s.check} rows={rows} shown={checkStep} />
+                </>
+              )}
+
+              {POST.includes(phase) && (
+                <>
+                  <div className="ai-head">
+                    <span className="ai-avatar"><Icon name="shield" size={24} /></span>
+                    <div className="ai-head-text">
+                      <p className="eyebrow">AI Expert Assistant</p>
+                      <h3>{s.headline}</h3>
+                    </div>
+                    {canSpeak && <button type="button" className="speak" onClick={speak}><Icon name="speaker" size={16} />Read aloud</button>}
+                  </div>
+
+                  {s.check && <IdCheck kind={s.check} rows={rows} shown={rows.length} />}
+                  {s.lowerConfidence && <LowerConfidence />}
+
+                  <p className="ai-lede">Nothing has been clicked and nothing has been shared. Here is what I noticed. Tap a number to see it in the {s.noun}.</p>
+                  <ol className="flags">
+                    {s.flags.map((f) => (
+                      <li key={f.n}>
+                        <button type="button" className={"flag-item" + (focus === f.n ? " is-focused" : "")} onClick={() => setFocus(f.n)}>
+                          <span className="num">{f.n}</span>
+                          <span><strong>{f.title}</strong><span>{f.text}</span></span>
+                        </button>
+                      </li>
+                    ))}
+                  </ol>
+                  <div className="why"><strong>Why this is risky</strong><p>{s.why}</p></div>
+                  <div className="action"><p className="eyebrow">What to do</p><p className="action-text">{s.action}</p></div>
+
+                  {(phase === "verifying" || phase === "verified") && (
+                    <VerifyBox s={s} step={verifyStep} done={phase === "verified" || verifyStep >= s.verifySteps.length} />
+                  )}
+
+                  {showChoices && (
+                    <div className="choices">
+                      <button type="button" className="btn btn-primary btn-big" onClick={follow}><Icon name="check" size={22} />Follow AI Advice (Block &amp; Ignore)</button>
+                      <button type="button" className="btn btn-secondary btn-big" onClick={ask}><Icon name="help" size={22} />I’m Not Sure — Ask My Caregiver</button>
+                      {phase !== "verified" && (
+                        <button type="button" className="btn btn-verify btn-big btn-stack" onClick={verify}>
+                          <span className="btn-main"><Icon name="search" size={22} />Verify with Organization</span>
+                          <span className="btn-sub">I’ll check with {s.org} for you</span>
+                        </button>
+                      )}
+                      <button type="button" className="btn btn-quiet btn-big btn-stack" onClick={startOverride}>
+                        <span className="btn-main"><Icon name="unlock" size={22} />Proceed Anyway (Override)</span>
+                        <span className="btn-sub">Only if you’re sure it’s real</span>
+                      </button>
+                    </div>
+                  )}
+
+                  {phase === "confirmOverride" && (
+                    <div className="result result-calm" role="status">
+                      <Icon name="unlock" size={26} />
+                      <div className="result-body">
+                        <div>
+                          <h4>That’s okay. It’s your choice.</h4>
+                          <p>Sometimes I get it wrong, and you know your life better than I do. Before you continue:</p>
+                        </div>
+                        <ul>
+                          <li>I still see {s.flags.length} warning signs. The biggest one: {s.flags[0].title.charAt(0).toLowerCase() + s.flags[0].title.slice(1)}</li>
+                          <li>{s.overrideNote}</li>
+                          <li>Daniel will get a short note, so he can help if you need him.</li>
+                          <li>Please never share codes, passwords or card numbers, and don’t send money.</li>
+                        </ul>
+                        <div className="choices">
+                          <button type="button" className="btn btn-primary btn-big" onClick={cancelOverride}><Icon name="shield" size={22} />Go Back to Safety</button>
+                          <button type="button" className="btn btn-quiet btn-big" onClick={confirmOverride}>Yes, Continue Anyway</button>
+                        </div>
+                      </div>
+                    </div>
+                  )}
+
+                  {phase === "overridden" && (
+                    <div className="result result-warn" role="status">
+                      <Icon name="unlock" size={26} />
+                      <div className="result-body">
+                        <div>
+                          <h4>Okay, it’s unlocked.</h4>
+                          <p>If anything asks for a code, a password, a card number or money, stop and call Daniel first.</p>
+                        </div>
+                        <div className="choices">
+                          <button type="button" className="btn btn-primary btn-big" onClick={follow}><Icon name="check" size={22} />Block It After All</button>
+                          <button type="button" className="btn btn-quiet btn-big" onClick={falseAlarm}>This Was a False Alarm</button>
+                        </div>
+                      </div>
+                    </div>
+                  )}
+
+                  {phase === "blocked" && (
+                    <div className="result result-ok" role="status">
+                      <Icon name="check" size={26} />
+                      <div className="result-body"><div><h4>Blocked. You’re safe.</h4><p>This {s.noun} has been set aside. Nothing was clicked and no information was shared. Daniel can see that you handled it, so there’s nothing more to do.</p></div></div>
+                    </div>
+                  )}
+                  {phase === "asked" && (
+                    <div className="result result-warn" role="status">
+                      <Icon name="help" size={26} />
+                      <div className="result-body"><div><h4>Daniel has been asked to help.</h4><p>He’ll get a short summary, not your private messages. While you wait, the {s.noun} stays paused, so nothing in it can open.</p></div></div>
+                    </div>
+                  )}
+
+                  <p className="ai-method">
+                    {s.lowerConfidence
+                      ? "How it was flagged: the AI looked at the pattern of the whole conversation over several weeks. This kind of check is less certain than a sender or site ID check."
+                      : "How it was caught: the AI read what this " + s.noun + " is trying to get you to do, and checked who really sent it. That works even on brand-new scams no one has reported yet."}
+                  </p>
+                </>
+              )}
+            </div>
+          </div>
+        </section>
+
+        {/* ---------- Caregiver side ---------- */}
+        <section className="pane" aria-labelledby="care-title">
+          <div className="pane-head">
+            <div><p className="eyebrow">Family caregiver dashboard</p><h2 id="care-title">Daniel Ellis, Margaret’s son</h2></div>
+            <span className="chip chip-live"><span className="dot" />Live</span>
+          </div>
+          <div className="stats">
+            <div className="stat"><span className="stat-n">{stoppedCount}</span><span className="stat-l">Scams stopped this week</span></div>
+            <div className={"stat" + (needsCount ? " is-warn" : "")}><span className="stat-n">{needsCount}</span><span className="stat-l">Need your attention</span></div>
+            <div className="stat"><span className="stat-n">0</span><span className="stat-l">Personal messages shared with you</span></div>
+          </div>
+          <p className="privacy"><Icon name="lock" size={16} />You only see high-risk scam attempts, summarized by the AI. Margaret’s everyday emails, texts and browsing stay private.</p>
+          <h3 className="feed-title">Alert feed <span className="meta">{events.length} alerts</span></h3>
+          <ul className="feed" aria-live="polite">
+            {sorted.map((ev) => (
+              <CareCard key={ev.id} ev={ev} isNew={ev.id === newId} onCheckin={sendCheckin} onSafe={markSafe} />
+            ))}
+          </ul>
+        </section>
+      </main>
+
+      <section className="compare" aria-labelledby="cmp-title">
+        <div className="compare-head">
+          <h2 id="cmp-title">How this differs from today’s tools</h2>
+          <div className="legend">
+            <span><i className="sw" style={{ background: "var(--surface-2)", border: "1px solid var(--line)" }} />Typical tools today</span>
+            <span><i className="sw" style={{ background: "var(--accent-soft)", border: "1px solid var(--accent)" }} />Scam Interceptor V3</span>
+          </div>
+        </div>
+        <div className="compare-grid">
+          {COMPARE.map((c) => (
+            <article className="cmp" key={c.k}>
+              <h3>{c.k}{c.tag && <em>{c.tag}</em>}</h3>
+              <div className="cmp-old"><span className="cmp-tag">Today</span>{c.old}</div>
+              <div className="cmp-new"><span className="cmp-tag">V3</span>{c.neu}</div>
+            </article>
+          ))}
+        </div>
+      </section>
+
+      <p className="foot">Prototype simulation. Margaret, Daniel, Linda, Harbor Trust Bank, Riverside Energy, Aurora Capital Exchange, the certificate authorities and every look-alike address shown are fictional. Medicare appears only as the agency a scammer is impersonating; the ID-check results and organization replies are simulated. Nothing on this page sends or stores data.</p>
+    </div>
+  );
+}
+
+ReactDOM.createRoot(document.getElementById("root")).render(<App />);
+</script>
+</body>
+</html>
